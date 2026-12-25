@@ -2,7 +2,13 @@
 
 An MCP server that lets an AI agent work on a shop's orders without giving it the last word. The agent looks things up and **proposes** refunds and cancellations. Fixed rules check every proposal, and a person with the right role approves what the rules do not settle.
 
-> Work in progress. All parts work and are tested, and a review is still to come. The built-in agent has only been tested in demo mode and against a stand-in for the Claude API, not yet with a real key. The shop, its people and its orders are invented, and refunds are only entries in the database: no payment provider is connected.
+![A signed proposal: the agent's reason, the rules, and the signature of the person who approved it](docs/proposal.png)
+
+> The built-in agent has only been tested in demo mode and against a stand-in for the Claude API, not yet with a real key. The shop, its people and its orders are invented, and refunds are only entries in the database: no payment provider is connected.
+
+In demo mode the agent falls for a customer who claims that a manager has already approved $5,000. The server does not:
+
+![The agent proposes the refund from the trick message, and the rules block it](docs/agent.png)
 
 ## How it stays safe
 
@@ -11,7 +17,9 @@ An MCP server that lets an AI agent work on a shop's orders without giving it th
 - **Limits that hold.** Refunds are counted per order and per day, so a large one cannot be split into small ones. Decisions about money run one after another in the database.
 - **You approve what you saw.** An approval carries a fingerprint of the proposal on the screen. The rules are checked again at that moment.
 - **Once only.** A repeated request returns the first proposal, and one proposal can cause one refund.
-- **A log that shows tampering.** The database refuses changes to it, and each entry is chained to the one before. Someone who controls the database could still rewrite the whole chain; keeping the last hash somewhere else would reveal that.
+- **Access ends at once.** Whether a token still works, an account is open and its role is high enough is read again in the same transaction that moves the money, not only when the request arrives.
+- **Two people, if you want.** A setting stops whoever asked the built-in agent for something from approving it.
+- **A log that shows tampering.** The database refuses changes to it, each entry is chained to the one before, and every refund must have its entry. Someone who controls the database could still rewrite everything. The log page shows a code for the newest entry, and a copy of it kept elsewhere reveals that.
 
 ## MCP tools
 
@@ -42,11 +50,15 @@ cd ../api
 npm start        # http://127.0.0.1:3100, MCP endpoint at /mcp
 ```
 
+If PostgreSQL uses another port than 5432, change it in `DATABASE_URL` in `.env`.
+
 To work on the screens, keep `npm start` running in `api` and run `npm start` in `web` as well: http://localhost:4200 then reloads with every change.
 
 Clients connect to `http://127.0.0.1:3100/mcp` with the header `Authorization: Bearer <agent token>`. A client that starts its servers itself can run `node dist/mcp/stdio.js` in `api` with `AGENT_TOKEN` set.
 
 ## Screens
+
+![The inbox](docs/inbox.png)
 
 - **Inbox:** what waits for a decision, updated every 10 seconds
 - **Proposal:** a voucher with the agent's reason, the rules, the customer's message, the order and a line to sign on
@@ -80,6 +92,13 @@ cd web
 npx playwright install chromium   # or set CHROME to the path of an installed Chrome
 npm test
 ```
+
+## Known limits
+
+- One shop, with invented orders. A real one would replace `api/src/shop` and connect a payment provider in `execute` of `api/src/proposals/proposals.service.ts`.
+- Failed sign-ins are counted in memory, so a restart forgets them, and the app is meant to run as one process.
+- There is no password reset by email. An admin sets a new one, and the person must then choose their own.
+- On a public server, put it behind HTTPS, and set `SECURE_COOKIES=true` and `TRUST_PROXY` to the number of proxies in front.
 
 ## Built with
 
