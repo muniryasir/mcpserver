@@ -7,3 +7,6 @@ coverage/
 *.tsbuildinfo
 .agents/
 .claude/
+web/e2e/.state.json
+test-results/
+playwright-report/

@@ -1,0 +1,70 @@
+@import '@fontsource-variable/instrument-sans/index.css';
+@import '@fontsource/mr-dafoe/index.css';
+
+/* The look comes from bank vouchers: safety paper, ruled lines and a place for each signature. */
+:root {
+  --ink: #20204f;
+  --ink-soft: #5b5d7e;
+  --stamp: #3a37a8;
+  --desk: #e4ebea;
+  --safety: #d3e6e0;
+  --rule: #b7c9c6;
+  --sheet: #ffffff;
+  --refuse: #a8252f;
+  --refuse-tint: #f8e3e3;
+  --wait: #7d4f00;
+  --wait-tint: #f8e8c4;
+  --done: #14644f;
+  font-family: 'Instrument Sans Variable', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--desk);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+h1, h2, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1 { font-size: 1.9rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.15rem; line-height: 1.3; font-weight: 600; }
+a { color: var(--stamp); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+
+button, .button {
+  font: inherit; font-weight: 600; color: var(--stamp); background: var(--sheet); border: 1.5px solid var(--stamp);
+  border-radius: 4px; padding: 0.5rem 1rem; min-height: 44px; cursor: pointer;
+}
+button:hover:not(:disabled) { background: #ecebfa; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.main { background: var(--stamp); color: #fff; }
+button.main:hover:not(:disabled) { background: #2b2888; }
+button.refuse { color: var(--refuse); border-color: var(--refuse); }
+button.refuse:hover:not(:disabled) { background: var(--refuse-tint); }
+label { display: grid; gap: 0.3rem; font-weight: 500; }
+label small { font-weight: 400; color: var(--ink-soft); font-size: 0.875rem; }
+input, select, textarea {
+  font: inherit; color: inherit; background: var(--sheet); border: 1px solid #7f8fa0; border-radius: 4px;
+  padding: 0.5rem 0.7rem; min-height: 44px; width: 100%; min-width: 0;
+}
+
+.page { max-width: 66rem; margin: 0 auto; padding: 2.25rem 1.5rem 5rem; display: grid; gap: 1.5rem; }
+.page > * { min-width: 0; }
+.head { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: end; justify-content: space-between; }
+.soft { color: var(--ink-soft); }
+.amount { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.sheet { background: var(--sheet); border: 1px solid var(--rule); }
+.problem { background: var(--refuse-tint); color: var(--refuse); padding: 0.75rem 1rem; border-left: 4px solid var(--refuse); }
+.empty { padding: 3rem 1.5rem; max-width: 34rem; display: grid; gap: 0.5rem; }
+
+.scroll { overflow-x: auto; position: relative; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; color: var(--ink-soft); font-size: 0.9rem; }
+th, td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+tr:last-child td { border-bottom: 0; }
+.right { text-align: right; }
+
+.status { font-weight: 600; white-space: nowrap; }
+.status.PENDING { color: var(--wait); }
+.status.EXECUTED { color: var(--done); }
+.status.BLOCKED, .status.REJECTED, .status.FAILED { color: var(--refuse); }
+.status.EXPIRED { color: var(--ink-soft); }
