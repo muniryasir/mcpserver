@@ -6,7 +6,8 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import { Session } from '../session';
 import { type AgentToken, type Policy, problemOf, type Role, roleName, ROLES, type User } from '../types';
 
-type PolicyField = { key: keyof Policy; name: string; hint: string; money: boolean };
+type NumberKey = Exclude<keyof Policy, 'secondPerson'>;
+type PolicyField = { key: NumberKey; name: string; hint: string; money: boolean };
 
 const FIELDS: PolicyField[] = [
   { key: 'autoApproveCents', name: 'Without approval, per order', hint: 'US dollars, all refunds of an order together', money: true },
@@ -35,6 +36,7 @@ const FIELDS: PolicyField[] = [
             @for (f of fields; track f.key) {
               <label>{{ f.name }} <input type="number" min="0" [step]="f.money ? 0.01 : 1" [name]="f.key" [(ngModel)]="v[f.key]"><small>{{ f.hint }}</small></label>
             }
+            <label class="wide check"><input type="checkbox" name="secondPerson" [(ngModel)]="secondPerson"><span>Require a second person<small>Whoever asks the built-in agent for something cannot approve it</small></span></label>
             <div class="wide"><button class="main" [disabled]="busy()">Save the limits</button></div>
           </form>
         }
@@ -118,6 +120,9 @@ const FIELDS: PolicyField[] = [
     .good { background: var(--safety); color: var(--done); padding: 0.75rem 1rem; border-left: 4px solid var(--done); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.25rem 2rem; padding: 1.5rem; align-items: start; }
     .wide { grid-column: 1 / -1; }
+    .check { display: flex; gap: 0.75rem; align-items: start; }
+    .check input { width: 1.3rem; min-height: 1.3rem; margin: 0.1rem 0 0; accent-color: var(--stamp); }
+    .check small { display: block; }
     td select { width: auto; }
     td { vertical-align: middle; }
     td button { white-space: nowrap; }
@@ -140,8 +145,9 @@ export default class Settings {
   protected readonly values = linkedSignal(() => {
     if (!this.policy.hasValue()) return null;
     const p = this.policy.value();
-    return Object.fromEntries(FIELDS.map((f) => [f.key, f.money ? p[f.key] / 100 : p[f.key]])) as Record<keyof Policy, number | null>;
+    return Object.fromEntries(FIELDS.map((f) => [f.key, f.money ? p[f.key] / 100 : p[f.key]])) as Record<NumberKey, number | null>;
   });
+  protected readonly secondPerson = linkedSignal(() => this.policy.hasValue() && this.policy.value().secondPerson);
   protected newUser = { name: '', email: '', role: 'SUPPORT' as Role, password: '' };
   protected readonly tokenName = signal('');
   protected readonly fresh = signal<{ name: string; token: string } | null>(null);
@@ -161,7 +167,7 @@ export default class Settings {
       return;
     }
     const body = Object.fromEntries(FIELDS.map((f) => [f.key, f.money ? Math.round(values[f.key]! * 100) : values[f.key]]));
-    if (await this.send(this.http.put('/api/policy', body), 'The limits are saved.')) this.policy.reload();
+    if (await this.send(this.http.put('/api/policy', { ...body, secondPerson: this.secondPerson() }), 'The limits are saved.')) this.policy.reload();
   }
 
   protected async changeRole(user: User, event: Event) {

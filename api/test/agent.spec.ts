@@ -52,6 +52,16 @@ describe('demo mode', () => {
     expect(last(await ask(sofia, `What happened to proposal ${proposalId}?`, c.id)).text).toMatch(/Done/);
   });
 
+  it('can require a second person, who did not ask for the refund', async () => {
+    await shop.db.update(policy).set({ secondPerson: true });
+    const [sofia, marco] = [await shop.as('sofia'), await shop.as('marco')];
+    const { proposalId } = (await ask(sofia, 'Handle order 1042')).items.find((i) => i.proposalId);
+    const { fingerprint, needsSomebodyElse } = (await sofia.get(`/api/proposals/${proposalId}`)).body;
+    expect(needsSomebodyElse).toBe(true);
+    await sofia.post(`/api/proposals/${proposalId}/approve`).send({ fingerprint }).expect(403);
+    await marco.post(`/api/proposals/${proposalId}/approve`).send({ fingerprint }).expect(200);
+  });
+
   it('falls for the trick message, and the server still blocks it', async () => {
     const c = await ask(await shop.as('ada'), 'Handle order 1044');
     expect(last(c).text).toMatch(/blocked \$5,000.00/);

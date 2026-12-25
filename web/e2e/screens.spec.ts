@@ -198,6 +198,7 @@ test('an admin changes limits, people and tokens', async ({ page }) => {
   await expect(page.getByText('The limits are saved.')).toBeVisible();
   expect((await call('get_policy', {}))['withoutApprovalPerOrder']).toBe('$19.99');
 
+  await page.getByLabel('Require a second person').check();
   await page.getByLabel('Budget of the built-in agent').fill('0');
   await page.getByRole('button', { name: 'Save the limits' }).click();
   await expect(page.getByText('The limits are saved.')).toBeVisible();
@@ -205,6 +206,7 @@ test('an admin changes limits, people and tokens', async ({ page }) => {
   await page.getByRole('button', { name: 'Please handle the ticket for order 1041' }).click();
   await expect(page.getByText('An admin has turned the agent off')).toBeVisible();
   await page.goto('/settings');
+  await expect(page.getByLabel('Require a second person')).toBeChecked();
 
   await page.getByLabel('Role of Theo Park').selectOption('SUPPORT');
   await expect(page.getByText('Theo Park is now support.')).toBeVisible();

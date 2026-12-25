@@ -87,6 +87,9 @@ export class ProposalsService {
       const proposal = await this.lockPending(tx, id);
       if (seen !== fingerprint(proposal)) throw new ConflictException('This is not the proposal you were shown. Reload the page.');
 
+      if (rules.secondPerson && proposal.requestedBy === person.id) {
+        throw new ForbiddenException('You asked the agent for this, so somebody else must approve it.');
+      }
       // Judged again now: the order, earlier refunds or the policy may have changed since the proposal.
       const order = await this.lockOrder(tx, proposal.orderId);
       const refundedCents = await this.refunded(tx, order.id);
@@ -131,11 +134,12 @@ export class ProposalsService {
     return rows.map((r) => ({ ...r, fingerprint: fingerprint(r) }));
   }
 
-  async get(id: number) {
+  async get(person: Person, id: number) {
     await this.expireOld();
     const [row] = await this.details().where(eq(proposals.id, id));
     if (!row) throw new NotFoundException(`There is no proposal ${id}.`);
-    return { ...row, fingerprint: fingerprint(row), history: await this.audit.forProposal(id) };
+    const [{ secondPerson }] = await this.db.select().from(policy);
+    return { ...row, needsSomebodyElse: secondPerson && row.requestedById === person.id, fingerprint: fingerprint(row), history: await this.audit.forProposal(id) };
   }
 
   /** An agent sees only what it proposed itself. */
@@ -154,7 +158,7 @@ export class ProposalsService {
       requiredRole: proposals.requiredRole, notes: proposals.notes, createdAt: proposals.createdAt,
       expiresAt: proposals.expiresAt, automatic: proposals.automatic, decidedAt: proposals.decidedAt,
       decisionNote: proposals.decisionNote, agent: agentTokens.name, decidedBy: users.name, customer: customers.name,
-      requestedBy: requester.name,
+      requestedBy: requester.name, requestedById: proposals.requestedBy,
     }).from(proposals)
       .innerJoin(agentTokens, eq(agentTokens.id, proposals.agentTokenId))
       .innerJoin(orders, eq(orders.id, proposals.orderId))

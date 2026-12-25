@@ -12,6 +12,7 @@ const cents = z.number().int().min(0).max(100_000_000);
 const PolicyChange = z.object({
   autoApproveCents: cents, autoDailyCents: cents, supportLimitCents: cents, managerLimitCents: cents,
   refundWindowDays: z.number().int().min(1).max(3650), proposalHours: z.number().int().min(1).max(720),
+  secondPerson: z.boolean(),
   agentDailyBudgetCents: z.number().int().min(0).max(100_000),
 }).refine((p) => p.autoApproveCents <= p.supportLimitCents && p.supportLimitCents <= p.managerLimitCents,
   'The limits must rise from "without approval" to support to manager.');

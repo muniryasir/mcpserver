@@ -67,6 +67,7 @@ import {
           @if (problem()) { <p class="problem" role="alert">{{ problem() }}</p> }
           @if (p.status === 'PENDING') {
             <div class="decide">
+              @if (p.needsSomebodyElse && mayReject()) { <p>You asked the agent for this, so somebody else must approve it.</p> }
               @if (!mayApprove() && !mayReject()) {
                 <p>You can look at this proposal, but your role does not decide on it.</p>
               } @else if (rejecting()) {
@@ -80,7 +81,7 @@ import {
                   </div>
                 </form>
               } @else {
-                @if (!mayApprove()) { <p>This is above your limit. It needs the signature of {{ signerName(p.requiredRole) }}.</p> }
+                @if (!mayApprove() && !p.needsSomebodyElse) { <p>This is above your limit. It needs the signature of {{ signerName(p.requiredRole) }}.</p> }
                 <div class="buttons">
                   @if (mayApprove()) {
                     <button class="main" type="button" [disabled]="busy()" (click)="approve(p)">
@@ -179,7 +180,7 @@ export default class ProposalPage {
   protected readonly mayReject = computed(() => this.session.can('SUPPORT'));
   protected readonly mayApprove = computed(() => {
     const [person, needed] = [this.session.person(), this.known()?.requiredRole];
-    return !!person && !!needed && atLeast(person.role, needed);
+    return !!person && !!needed && !this.known()?.needsSomebodyElse && atLeast(person.role, needed);
   });
   protected readonly statusName = statusName;
   protected readonly signerName = signerName;

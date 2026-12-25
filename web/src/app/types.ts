@@ -20,7 +20,7 @@ export type LogEntry = {
   seq: number; at: string; actor: string; action: string; proposalId: number | null; detail: Record<string, unknown>;
 };
 export type LogCheck = { intact: boolean; entries: number; lastHash: string; brokenAt?: number };
-export type ProposalDetail = Proposal & { history: LogEntry[] };
+export type ProposalDetail = Proposal & { history: LogEntry[]; needsSomebodyElse: boolean };
 
 export type OrderStatus = 'UNPAID' | 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
 export type Order = {
@@ -33,7 +33,7 @@ export type OrderDetail = Order & {
 export type Ticket = { id: number; subject: string; message: string; orderId: number | null; customer: string; createdAt: string };
 export type Policy = {
   autoApproveCents: number; autoDailyCents: number; supportLimitCents: number; managerLimitCents: number;
-  refundWindowDays: number; proposalHours: number; agentDailyBudgetCents: number;
+  refundWindowDays: number; proposalHours: number; agentDailyBudgetCents: number; secondPerson: boolean;
 };
 export type AgentToken = { id: number; name: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
 

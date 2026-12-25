@@ -1,0 +1,1 @@
+ALTER TABLE "policy" ADD COLUMN "second_person" boolean DEFAULT false NOT NULL;

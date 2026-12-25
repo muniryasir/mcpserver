@@ -20,8 +20,8 @@ export class ProposalsController {
   }
 
   @Get(':id')
-  get(@Param('id', ParseIntPipe) id: number) {
-    return this.proposals.get(id);
+  get(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number) {
+    return this.proposals.get(person, id);
   }
 
   @Needs('SUPPORT') @Post(':id/approve') @HttpCode(200)

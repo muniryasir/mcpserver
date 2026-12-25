@@ -82,6 +82,8 @@ export const policy = pgTable('policy', {
   managerLimitCents: integer('manager_limit_cents').notNull().default(200_000),
   refundWindowDays: integer('refund_window_days').notNull().default(30),
   proposalHours: integer('proposal_hours').notNull().default(48),
+  /** The person who asked the built-in agent for something may not approve it. */
+  secondPerson: boolean('second_person').notNull().default(false),
   agentDailyBudgetCents: integer('agent_daily_budget_cents').notNull().default(100),
 }, (t) => [
   check('policy_single_row', sql`${t.id} = 1`),
