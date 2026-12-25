@@ -6,8 +6,10 @@ import { modelCalls, policy, users } from '../db/schema.js';
 import { MAX_OUTPUT_TOKENS, MODEL, type Model, ModelProblem, type ModelReply, type ModelRequest } from './model.js';
 
 const DAY = 86_400_000;
-/** Haiku costs more above 100,000 tokens, so requests stay well below that. */
-const MAX_REQUEST_BYTES = 200_000;
+/** A token is at least one byte, so this many bytes stay below 100,000 tokens, where Haiku becomes more expensive. */
+const MAX_REQUEST_BYTES = 90_000;
+/** Room for what the API adds to a request with tools. */
+const EXTRA_TOKENS = 1_000;
 
 const startOfDay = (now = new Date()) => new Date(Math.floor(now.getTime() / DAY) * DAY);
 const spent = sql<string>`coalesce(sum(${modelCalls.costMicros}), 0)`;
@@ -23,8 +25,7 @@ export class CostsService {
   async call(conversationId: number, userId: number, request: ModelRequest): Promise<ModelReply> {
     const bytes = Buffer.byteLength(JSON.stringify(request));
     if (bytes > MAX_REQUEST_BYTES) throw new ModelProblem('This conversation has become too long. Start a new one.', false);
-    // One token is about four characters of English. Two bytes per token leaves plenty of room.
-    const most = this.cost(Math.ceil(bytes / 2), MAX_OUTPUT_TOKENS);
+    const most = this.cost(bytes + EXTRA_TOKENS, MAX_OUTPUT_TOKENS);
     const id = await this.db.transaction(async (tx) => {
       const [{ agentDailyBudgetCents }] = await tx.select().from(policy).for('update');
       const [today] = await tx.select({ spent }).from(modelCalls)

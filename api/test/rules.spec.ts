@@ -1,7 +1,7 @@
 import { judge, type Facts } from '../src/proposals/rules.js';
 
 const policy = {
-  id: 1, autoApproveCents: 2_500, autoDailyCents: 20_000, supportLimitCents: 20_000, managerLimitCents: 200_000,
+  id: 1, version: 1, autoApproveCents: 2_500, autoDailyCents: 20_000, supportLimitCents: 20_000, managerLimitCents: 200_000,
   refundWindowDays: 30, proposalHours: 48, agentDailyBudgetCents: 100, secondPerson: false,
 };
 const now = new Date('2026-12-25T12:00:00Z');

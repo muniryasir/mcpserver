@@ -185,7 +185,53 @@ test('the costs page shows today, and a viewer has no agent', async ({ page }) =
   await picture(page, 'costs');
 });
 
-test('an admin changes limits, people and tokens', async ({ page }) => {
+test('nobody can sign before the order and the message are on the screen', async ({ page }) => {
+  const id = await refund(1043, 12_500, 'One of the four chairs is damaged.');
+  await signIn(page, 'marco');
+  let broken = true;
+  await page.route(/api\/(orders|tickets)\/\d+/, (route) => (broken ? route.fulfill({ status: 500, json: {} }) : route.continue()));
+  await page.goto(`/proposals/${id}`);
+  await expect(page.getByText('could not be loaded')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Approve/ })).toBeDisabled();
+  broken = false;
+  errors.length = 0; // The two failed requests are reported in the console.
+  await page.getByRole('button', { name: 'Load again' }).click();
+  await expect(page.getByRole('button', { name: /Approve/ })).toBeEnabled();
+  await page.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByLabel('Why do you reject it?')).toBeFocused();
+  await page.keyboard.type('Only a photo is missing.');
+  await page.getByRole('button', { name: 'Reject the proposal' }).click();
+  await expect(page.getByText('Rejected by Marco Reyes')).toBeVisible();
+});
+
+test('a tab does nothing in the name of somebody who signed in from another tab', async ({ page, context }) => {
+  const id = await refund(1043, 12_500, 'One of the four chairs is damaged.');
+  await signIn(page, 'sofia');
+  await page.goto(`/proposals/${id}`);
+  await expect(page.getByRole('button', { name: /Approve/ })).toBeEnabled();
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await other.getByLabel('Email address').fill('marco@juniper.example');
+  await other.getByLabel('Password').fill(state().password);
+  await other.getByRole('button', { name: 'Sign in' }).click();
+  await expect(other.getByText('Marco Reyes')).toBeVisible();
+  await page.getByRole('button', { name: /Approve/ }).click();
+  await expect(page.getByText('Marco Reyes')).toBeVisible(); // The page starts again as the right person.
+  expect((await call('get_proposal', { proposalId: id }))['status']).toBe('PENDING');
+});
+
+test('the conversation survives a failed request', async ({ page }) => {
+  await signIn(page, 'marco');
+  await page.goto('/agent');
+  let failures = 0;
+  await page.route(/conversations\/\d+$/, (route) => (failures++ < 1 ? route.continue() : failures < 4 ? route.abort() : route.continue()));
+  await page.getByRole('button', { name: 'Please handle the ticket for order 1044' }).click();
+  await expect(page.getByText(/rules blocked \$5,000/)).toBeVisible({ timeout: 20_000 });
+  errors.length = 0; // The aborted requests are reported in the console.
+});
+
+test('an admin changes limits, people and tokens', async ({ page, browser }) => {
   await signIn(page, 'ada');
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByLabel('Without approval, per order')).toHaveValue('25');
@@ -219,6 +265,23 @@ test('an admin changes limits, people and tokens', async ({ page }) => {
   await page.getByLabel('First password').fill(state().password);
   await page.getByRole('button', { name: 'Add the person' }).click();
   await expect(page.getByText('Nina Falk can now sign in.')).toBeVisible();
+  const nina = await browser.newPage();
+  await nina.goto('/orders');
+  await nina.getByLabel('Email address').fill('nina@juniper.example');
+  await nina.getByLabel('Password').fill(state().password);
+  await nina.getByRole('button', { name: 'Sign in' }).click();
+  await expect(nina.getByRole('heading', { name: 'Choose your own password' })).toBeVisible();
+  await picture(nina, 'password');
+  await nina.getByLabel('Current password').fill(state().password);
+  await nina.getByLabel('New password').fill('a-password-of-my-own');
+  await nina.getByRole('button', { name: 'Save the password' }).click();
+  await expect(nina.getByRole('heading', { name: 'Waiting for a decision' })).toBeVisible();
+  await page.getByRole('button', { name: 'New password for Nina Falk' }).click();
+  await page.getByLabel('New password for Nina Falk').fill('one-more-password');
+  await page.getByRole('button', { name: 'Set the password' }).click();
+  await expect(page.getByText('Nina Falk has a new password.')).toBeVisible();
+  await nina.getByRole('link', { name: 'Orders' }).click();
+  await expect(nina.getByLabel('Password')).toBeVisible();
 
   await page.getByLabel('Name of the new token').fill('Laptop');
   await page.getByRole('button', { name: 'Create token' }).click();
@@ -233,18 +296,18 @@ test('an admin changes limits, people and tokens', async ({ page }) => {
 
 test('everything fits on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
-  await refund(1042 + 1, 89_000, 'The table has a deep scratch across the whole top.');
+  await refund(1049, 89_000, 'One of the two chairs has a deep scratch.');
   await signIn(page, 'ada');
-  await expect(page.getByText('Refund for Grace Whitfield')).toBeVisible();
+  await expect(page.getByText('Refund for Samuel Okoye')).toBeVisible();
   for (const path of ['/', '/?status=ALL', '/proposals/1', '/orders', '/orders/1042', '/agent', '/agent/1', '/costs', '/log', '/settings']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);
   }
   await page.goto('/');
-  await expect(page.getByText('Refund for Grace Whitfield')).toBeVisible();
+  await expect(page.getByText('Refund for Samuel Okoye')).toBeVisible();
   await picture(page, 'phone-inbox');
-  await page.getByText('Refund for Grace Whitfield').click();
+  await page.getByText('Refund for Samuel Okoye').click();
   await expect(page.getByRole('button', { name: /Approve/ })).toBeVisible();
   await picture(page, 'phone-proposal');
   await page.goto('/agent');

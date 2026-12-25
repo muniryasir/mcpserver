@@ -1,12 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { Session } from '../session';
 import { type AgentToken, type Policy, problemOf, type Role, roleName, ROLES, type User } from '../types';
 
-type NumberKey = Exclude<keyof Policy, 'secondPerson'>;
+type NumberKey = Exclude<keyof Policy, 'secondPerson' | 'version'>;
 type PolicyField = { key: NumberKey; name: string; hint: string; money: boolean };
 
 const FIELDS: PolicyField[] = [
@@ -26,6 +26,7 @@ const FIELDS: PolicyField[] = [
     <div class="page">
       <h1>Settings</h1>
       <div aria-live="polite" class="message">
+        @if (loadProblem(); as p) { <p class="problem">{{ p }}</p> }
         @if (problem()) { <p class="problem">{{ problem() }}</p> } @else if (saved()) { <p class="good">{{ saved() }}</p> }
       </div>
 
@@ -57,12 +58,21 @@ const FIELDS: PolicyField[] = [
                         @for (r of roles; track r) { <option [value]="r" [selected]="r === u.role">{{ roleName[r] }}</option> }
                       </select>
                     </td>
-                    <td class="right"><button type="button" [class.refuse]="u.active" [disabled]="busy()" (click)="toggle(u)">{{ u.active ? 'Close account' : 'Reopen account' }}<span class="hidden"> of {{ u.name }}</span></button></td>
+                    <td class="right">
+                      <button type="button" [disabled]="busy()" (click)="resetting.set(u)">New password<span class="hidden"> for {{ u.name }}</span></button>
+                      <button type="button" [class.refuse]="u.active" [disabled]="busy()" (click)="toggle(u)">{{ u.active ? 'Close account' : 'Reopen account' }}<span class="hidden"> of {{ u.name }}</span></button></td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
+        }
+        @if (resetting(); as u) {
+          <form class="fresh" (ngSubmit)="resetPassword(u)">
+            <label>New password for {{ u.name }} <input name="reset" type="password" autocomplete="new-password" [(ngModel)]="resetTo"><small>At least 12 characters. It signs {{ u.name }} out, who then chooses another one</small></label>
+            <button class="main" [disabled]="busy() || !resetTo()">Set the password</button>
+            <button type="button" (click)="resetting.set(null)">Cancel</button>
+          </form>
         }
         <details class="sheet">
           <summary>Add a person</summary>
@@ -70,7 +80,7 @@ const FIELDS: PolicyField[] = [
             <label>Name <input name="name" required maxlength="100" [(ngModel)]="newUser.name"></label>
             <label>Email address <input name="email" type="email" required autocomplete="off" [(ngModel)]="newUser.email"></label>
             <label>Role <select name="role" [(ngModel)]="newUser.role">@for (r of roles; track r) { <option [value]="r">{{ roleName[r] }}</option> }</select></label>
-            <label>First password <input name="password" type="password" required autocomplete="new-password" [(ngModel)]="newUser.password"><small>At least 12 characters</small></label>
+            <label>First password <input name="password" type="password" required autocomplete="new-password" [(ngModel)]="newUser.password"><small>At least 12 characters. The person chooses their own when they first sign in</small></label>
             <div class="wide"><button class="main" [disabled]="busy()">Add the person</button></div>
           </form>
         </details>
@@ -125,7 +135,7 @@ const FIELDS: PolicyField[] = [
     .check small { display: block; }
     td select { width: auto; }
     td { vertical-align: middle; }
-    td button { white-space: nowrap; }
+    td button { white-space: nowrap; margin: 0.15rem 0 0.15rem 0.4rem; }
     summary { padding: 0.9rem 1.5rem; cursor: pointer; font-weight: 600; color: var(--stamp); }
     .inline, .fresh { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
     .inline label, .fresh label { flex: 1 1 18rem; max-width: 34rem; }
@@ -149,6 +159,12 @@ export default class Settings {
   });
   protected readonly secondPerson = linkedSignal(() => this.policy.hasValue() && this.policy.value().secondPerson);
   protected newUser = { name: '', email: '', role: 'SUPPORT' as Role, password: '' };
+  protected readonly resetting = signal<User | null>(null);
+  protected readonly resetTo = signal('');
+  protected readonly loadProblem = computed(() => {
+    const error = this.policy.error() ?? this.users.error() ?? this.tokens.error();
+    return error ? `Some settings could not be loaded. ${problemOf(error)}` : '';
+  });
   protected readonly tokenName = signal('');
   protected readonly fresh = signal<{ name: string; token: string } | null>(null);
   protected readonly copied = signal(false);
@@ -167,7 +183,7 @@ export default class Settings {
       return;
     }
     const body = Object.fromEntries(FIELDS.map((f) => [f.key, f.money ? Math.round(values[f.key]! * 100) : values[f.key]]));
-    if (await this.send(this.http.put('/api/policy', { ...body, secondPerson: this.secondPerson() }), 'The limits are saved.')) this.policy.reload();
+    if (await this.send(this.http.put('/api/policy', { ...body, secondPerson: this.secondPerson(), version: this.policy.value()!.version }), 'The limits are saved.')) this.policy.reload();
   }
 
   protected async changeRole(user: User, event: Event) {
@@ -184,6 +200,14 @@ export default class Settings {
     const active = !user.active;
     if (await this.send(this.http.patch(`/api/users/${user.id}`, { active }),
       `The account of ${user.name} is ${active ? 'open again' : 'closed'}.`)) await this.refreshPeople(user);
+  }
+
+  protected async resetPassword(user: User) {
+    const done = await this.send(this.http.post(`/api/users/${user.id}/password`, { password: this.resetTo() }), `${user.name} has a new password.`);
+    if (done === false) return;
+    this.resetting.set(null);
+    this.resetTo.set('');
+    if (user.id === this.session.person()?.id) location.assign('/');
   }
 
   protected async addUser() {

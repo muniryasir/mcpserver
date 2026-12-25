@@ -3,6 +3,7 @@ import type { ContentBlockParam, MessageParam, Tool, ToolResultBlockParam } from
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { and, asc, desc, eq, isNull, lt, or } from 'drizzle-orm';
+import { requirePerson } from '../auth/access.js';
 import type { Person } from '../auth/auth.service.js';
 import { DB, type Db } from '../db/database.module.js';
 import { agentTokens, conversations, messages } from '../db/schema.js';
@@ -39,7 +40,10 @@ export class AgentService {
       .where(and(eq(conversations.id, id), eq(conversations.userId, person.id)));
     if (!conversation) throw new NotFoundException(`You have no conversation ${id}.`);
     const { title, busyUntil } = conversation;
-    return { id, title, busy: !!busyUntil && busyUntil > new Date(), items: this.items(await this.history(id)) };
+    const items = this.items(await this.history(id));
+    const busy = !!busyUntil && busyUntil > new Date();
+    if (busyUntil && !busy) items.push({ type: 'notice', text: 'The agent was interrupted. Look in the inbox to see what it proposed, then ask again.' });
+    return { id, title, busy, items };
   }
 
   async start(person: Person, text: string) {
@@ -89,6 +93,7 @@ export class AgentService {
       const system = `${INSTRUCTIONS}\nYou talk with ${person.name} from the shop's staff. Answer briefly, in plain text without Markdown.`;
 
       for (let step = 0; step < MAX_STEPS; step++) {
+        await requirePerson(this.db, person.id, 'SUPPORT');
         await this.db.update(conversations).set({ busyUntil: new Date(Date.now() + LEASE_MS) }).where(eq(conversations.id, id));
         const reply = await this.costs.call(id, person.id, { system, tools, messages: forModel(await this.history(id)) });
         if (!reply.complete) throw new ModelProblem('The agent could not finish its answer. Ask again, or ask for less at once.', true);

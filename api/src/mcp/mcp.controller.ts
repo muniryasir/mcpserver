@@ -2,8 +2,7 @@ import { All, Controller, Inject, type OnApplicationShutdown, Req, Res } from '@
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { type AuthInfo, createMcpHandler } from '@modelcontextprotocol/server';
 import type { Request, Response } from 'express';
-import { Open } from '../auth/auth.guard.js';
-import { config } from '../config.js';
+import { fromAllowedSite, Open } from '../auth/auth.guard.js';
 import type { Agent } from '../proposals/proposals.service.js';
 import { AgentTokensService } from './agent-tokens.service.js';
 import { McpServerFactory } from './mcp-server.factory.js';
@@ -27,8 +26,7 @@ export class McpController implements OnApplicationShutdown {
 
   @Open() @All()
   async serve(@Req() request: Request & { auth?: AuthInfo }, @Res() response: Response) {
-    const origin = request.headers.origin;
-    if (origin && !config.allowedOrigins.includes(origin)) {
+    if (!fromAllowedSite(request)) {
       response.status(403).json({ message: 'This origin is not allowed.' });
       return;
     }

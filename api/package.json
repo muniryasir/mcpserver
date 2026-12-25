@@ -12,7 +12,7 @@
     "mcp": "node dist/mcp/stdio.js",
     "migrate": "node dist/db/migrate.js",
     "demo": "node dist/db/demo.js",
-    "test": "vitest run",
+    "test": "nest build && vitest run",
     "lint": "oxlint src/ test/"
   },
   "dependencies": {
@@ -52,6 +52,6 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   }
 }

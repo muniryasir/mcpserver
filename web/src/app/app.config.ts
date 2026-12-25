@@ -9,6 +9,7 @@ const routes: Routes = [
     path: '', canActivate: [signedIn], loadComponent: () => import('./shell'), children: [
       { path: '', title: 'Inbox | Countersign', loadComponent: () => import('./pages/inbox') },
       { path: 'proposals/:id', title: 'Proposal | Countersign', loadComponent: () => import('./pages/proposal') },
+      { path: 'password', title: 'Your password | Countersign', loadComponent: () => import('./pages/password') },
       { path: 'orders', title: 'Orders | Countersign', loadComponent: () => import('./pages/orders') },
       { path: 'orders/:id', title: 'Order | Countersign', loadComponent: () => import('./pages/order') },
       { path: 'agent', title: 'Agent | Countersign', canActivate: [needs('SUPPORT')], loadComponent: () => import('./pages/agent') },

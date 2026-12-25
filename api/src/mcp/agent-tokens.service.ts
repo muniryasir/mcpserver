@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service.js';
+import { requirePerson } from '../auth/access.js';
 import type { Person } from '../auth/auth.service.js';
 import { newSecret, sha256 } from '../common/secrets.js';
 import { DB, type Db } from '../db/database.module.js';
@@ -15,6 +16,7 @@ export class AgentTokensService {
   async create(person: Person, name: string) {
     const token = newSecret('cs_agent_');
     return this.db.transaction(async (tx) => {
+      await requirePerson(tx, person.id, 'ADMIN');
       const [row] = await tx.insert(agentTokens).values({ name, tokenHash: sha256(token), createdBy: person.id }).returning();
       await this.audit.record(tx, person.email, 'agent_token_created', { tokenId: row.id, name });
       return { id: row.id, name, token };
@@ -30,6 +32,7 @@ export class AgentTokensService {
 
   async revoke(person: Person, id: number) {
     await this.db.transaction(async (tx) => {
+      await requirePerson(tx, person.id, 'ADMIN');
       const [row] = await tx.update(agentTokens).set({ revokedAt: new Date() })
         .where(and(eq(agentTokens.id, id), eq(agentTokens.builtIn, false), isNull(agentTokens.revokedAt))).returning();
       if (!row) throw new NotFoundException('There is no such active token.');

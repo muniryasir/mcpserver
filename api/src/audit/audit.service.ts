@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { sha256 } from '../common/secrets.js';
 import { DB, type Db, type Tx } from '../db/database.module.js';
-import { auditLog } from '../db/schema.js';
+import { auditLog, refunds } from '../db/schema.js';
 
 const GENESIS = '0'.repeat(64);
 const AUDIT_LOCK = 7_301_001;
@@ -46,13 +46,22 @@ export class AuditService {
     return this.db.select().from(auditLog).where(eq(auditLog.proposalId, proposalId)).orderBy(asc(auditLog.seq));
   }
 
-  /** Recomputes the whole chain. A changed, removed or inserted entry breaks it at that point. */
-  async verify(): Promise<{ intact: boolean; entries: number; lastHash: string; brokenAt?: number }> {
+  /**
+   * Recomputes the whole chain: a changed, inserted or removed entry breaks it at that point. Removing the newest entries
+   * breaks nothing, so every refund must also have its entry. Whoever controls the whole database can still rewrite
+   * everything, which only a copy of the last hash kept elsewhere reveals.
+   */
+  async verify(): Promise<{ intact: boolean; entries: number; lastHash: string; brokenAt?: number; missingFor?: number }> {
     let prev = GENESIS;
     let seq = 0;
     for (;;) {
       const page = await this.db.select().from(auditLog).where(gt(auditLog.seq, seq)).orderBy(asc(auditLog.seq)).limit(500);
-      if (!page.length) return { intact: true, entries: seq, lastHash: prev };
+      if (!page.length) {
+        const [missing] = await this.db.select({ id: refunds.proposalId }).from(refunds).leftJoin(auditLog, and(
+          eq(auditLog.proposalId, refunds.proposalId), eq(auditLog.action, 'proposal_executed'),
+          sql`(${auditLog.detail}->>'amountCents')::int = ${refunds.amountCents}`)).where(isNull(auditLog.seq)).limit(1);
+        return missing ? { intact: false, entries: seq, lastHash: prev, missingFor: missing.id } : { intact: true, entries: seq, lastHash: prev };
+      }
       for (const { hash, ...entry } of page) {
         if (entry.seq !== seq + 1 || entry.prevHash !== prev || hashOf(entry) !== hash) {
           return { intact: false, entries: seq, lastHash: prev, brokenAt: seq + 1 };

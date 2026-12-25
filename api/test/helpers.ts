@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { Test } from '@nestjs/testing';
-import cookieParser from 'cookie-parser';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { AddressInfo } from 'node:net';
@@ -10,6 +10,7 @@ import { DemoModel } from '../src/agent/demo-model.js';
 import { MODEL, type Model } from '../src/agent/model.js';
 import { AppModule } from '../src/app.module.js';
 import { DB, type Db } from '../src/db/database.module.js';
+import { appOptions, setUp } from '../src/setup.js';
 import { addDemoData } from '../src/db/demo-data.js';
 
 const PASSWORD = 'only-for-the-tests';
@@ -20,9 +21,8 @@ export class TestShop {
 
   static async open(model: Model = new DemoModel()) {
     const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MODEL).useValue(model).compile();
-    const app = module.createNestApplication({ logger: false });
-    app.use(cookieParser());
-    app.enableShutdownHooks();
+    const app = module.createNestApplication<NestExpressApplication>({ ...appOptions, logger: false });
+    setUp(app);
     const db = app.get<Db>(DB);
     const [{ name }] = (await db.execute<{ name: string }>(sql`select current_database() as name`)).rows;
     if (!name.endsWith('_test')) throw new Error('The tests empty the database, so its name must end in _test.');

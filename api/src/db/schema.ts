@@ -21,6 +21,8 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   role: role('role').notNull(),
   active: boolean('active').notNull().default(true),
+  /** Set when an admin chose the password: the person must pick their own before anything else. */
+  mustChangePassword: boolean('must_change_password').notNull().default(false),
 });
 
 export const sessions = pgTable('sessions', {
@@ -76,6 +78,8 @@ export const tickets = pgTable('tickets', {
 /** One row: this app serves one shop. The row is also the lock that puts money decisions in a queue. */
 export const policy = pgTable('policy', {
   id: integer('id').primaryKey().default(1),
+  /** Goes up with every change, so that an old settings page cannot undo a newer one. */
+  version: integer('version').notNull().default(1),
   autoApproveCents: integer('auto_approve_cents').notNull().default(2_500),
   autoDailyCents: integer('auto_daily_cents').notNull().default(20_000),
   supportLimitCents: integer('support_limit_cents').notNull().default(20_000),

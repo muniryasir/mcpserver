@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, type ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -25,7 +25,7 @@ import {
         <article class="sheet voucher">
           <header>
             <div>
-              <h1>{{ p.kind === 'REFUND' ? 'Refund' : 'Cancel the order and refund' }} {{ p.amountCents | money }}</h1>
+              <h1>{{ p.kind === 'REFUND' ? 'Refund' : p.amountCents ? 'Cancel the order and refund' : 'Cancel the order' }} @if (p.amountCents) { {{ p.amountCents | money }} }</h1>
               <p>to {{ p.customer }}, for <a [routerLink]="['/orders', p.orderId]">order {{ p.orderId }}</a></p>
             </div>
             <p class="status {{ p.status }}">{{ statusName(p) }}</p>
@@ -73,28 +73,34 @@ import {
               } @else if (rejecting()) {
                 <form (ngSubmit)="reject()">
                   <label>Why do you reject it? <small>The agent and your team will see this.</small>
-                    <textarea name="note" rows="2" maxlength="500" [(ngModel)]="note"></textarea>
+                    <textarea #noteBox name="note" rows="2" maxlength="500" [(ngModel)]="note"></textarea>
                   </label>
                   <div class="buttons">
                     <button class="refuse" [disabled]="busy() || !note().trim()">Reject the proposal</button>
-                    <button type="button" (click)="rejecting.set(false)">Keep it waiting</button>
+                    <button type="button" (click)="stopRejecting()">Keep it waiting</button>
                   </div>
                 </form>
               } @else {
                 @if (!mayApprove() && !p.needsSomebodyElse) { <p>This is above your limit. It needs the signature of {{ signerName(p.requiredRole) }}.</p> }
                 <div class="buttons">
                   @if (mayApprove()) {
-                    <button class="main" type="button" [disabled]="busy()" (click)="approve(p)">
-                      {{ p.kind === 'REFUND' ? 'Approve the refund of' : 'Approve and refund' }} {{ p.amountCents | money }}
+                    <button class="main" type="button" [disabled]="busy() || !complete()" (click)="approve(p)">
+                      {{ p.kind === 'REFUND' ? 'Approve the refund of' : p.amountCents ? 'Approve and refund' : 'Approve the cancellation' }} @if (p.amountCents) { {{ p.amountCents | money }} }
                     </button>
                   }
-                  <button class="refuse" type="button" [disabled]="busy()" (click)="rejecting.set(true)">Reject</button>
+                  <button #rejectButton class="refuse" type="button" [disabled]="busy()" (click)="startRejecting()">Reject</button>
                 </div>
               }
             </div>
           }
         </article>
 
+        @if (order.error() || ticket.error()) {
+          <div class="problem missing" role="alert">
+            <p>{{ order.error() ? 'The order' : 'The customer\'s message' }} could not be loaded. You can approve once everything is on the screen.</p>
+            <button type="button" (click)="order.reload(); ticket.reload()">Load again</button>
+          </div>
+        }
         <div class="behind">
           @if (ticket.hasValue()) {
             <section>
@@ -131,6 +137,7 @@ import {
     </div>
   `,
   styles: `
+    .missing { display: grid; gap: 0.75rem; justify-items: start; }
     .back { justify-self: start; }
     .voucher { border-color: var(--ink); }
     .voucher > header { background: var(--safety) url('/safety-paper.svg'); padding: 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; border-bottom: 1px solid var(--ink); }
@@ -177,6 +184,11 @@ export default class ProposalPage {
   private readonly session = inject(Session);
   private readonly http = inject(HttpClient);
 
+  /** Nobody should sign without having seen the order and the customer's message. */
+  protected readonly complete = computed(() => this.order.hasValue() && (!this.known()?.ticketId || this.ticket.hasValue()));
+  private readonly noteBox = viewChild<ElementRef<HTMLElement>>('noteBox');
+  private readonly rejectButton = viewChild<ElementRef<HTMLElement>>('rejectButton');
+
   protected readonly mayReject = computed(() => this.session.can('SUPPORT'));
   protected readonly mayApprove = computed(() => {
     const [person, needed] = [this.session.person(), this.known()?.requiredRole];
@@ -188,6 +200,17 @@ export default class ProposalPage {
   protected readonly actionName = actionName;
   protected readonly by = (actor: string) => actorName(actor).replace(/^(The|Agent) /, (word) => word.toLowerCase());
   protected readonly problemOf = problemOf;
+
+  /** The keyboard focus follows, because the button that had it is gone. */
+  protected startRejecting() {
+    this.rejecting.set(true);
+    setTimeout(() => this.noteBox()?.nativeElement.focus());
+  }
+
+  protected stopRejecting() {
+    this.rejecting.set(false);
+    setTimeout(() => this.rejectButton()?.nativeElement.focus());
+  }
 
   /** Sends the fingerprint of what is on the screen, so nothing else can be approved by it. */
   protected approve(p: Proposal) {

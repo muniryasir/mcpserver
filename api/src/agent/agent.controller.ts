@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Inject, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentPerson, Needs } from '../auth/auth.guard.js';
 import type { Person } from '../auth/auth.service.js';
-import { Parse } from '../common/parse.js';
+import { Id, Parse } from '../common/parse.js';
 import { AgentService } from './agent.service.js';
 import { CostsService } from './costs.service.js';
 
@@ -24,7 +24,7 @@ export class AgentController {
   }
 
   @Needs('SUPPORT') @Get('conversations/:id')
-  get(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number) {
+  get(@CurrentPerson() person: Person, @Param('id', Id) id: number) {
     return this.agent.get(person, id);
   }
 
@@ -34,7 +34,7 @@ export class AgentController {
   }
 
   @Needs('SUPPORT') @Post('conversations/:id/messages')
-  send(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number, @Body(new Parse(Message)) body: z.infer<typeof Message>) {
+  send(@CurrentPerson() person: Person, @Param('id', Id) id: number, @Body(new Parse(Message)) body: z.infer<typeof Message>) {
     return this.agent.send(person, id, body.text);
   }
 }

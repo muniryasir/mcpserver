@@ -19,8 +19,8 @@ const PAGE = 50;
       </div>
       <div aria-live="polite">
         @if (result(); as r) {
-          @if (r.intact) { <p class="good">All {{ r.entries }} entries are intact. No change was found.</p> }
-          @else { <p class="problem">The log was changed. The chain breaks at entry {{ r.brokenAt }}.</p> }
+          @if (r.intact) { <p class="good">All {{ r.entries }} entries are intact. No change was found.<br><small>Code of the newest entry: <code>{{ r.lastHash }}</code>. Keep a copy elsewhere: if the entry with this number ever has another code, the log was rewritten.</small></p> }
+          @else { <p class="problem">The log was changed. {{ r.brokenAt ? 'The chain breaks at entry ' + r.brokenAt : 'The entry for the refund of proposal ' + r.missingFor + ' is missing' }}.</p> }
         }
         @if (problem()) { <p class="problem">{{ problem() }}</p> }
       </div>
@@ -40,12 +40,13 @@ const PAGE = 50;
           </table>
         </div>
       }
-      @if (more()) { <button class="older" type="button" (click)="load()">Show older entries</button> }
+      @if (more()) { <button class="older" type="button" [disabled]="loading()" (click)="load()">Show older entries</button> }
     </div>
   `,
   styles: `
     .intro { display: grid; gap: 0.4rem; max-width: 36rem; }
     .good { background: var(--safety); color: var(--done); padding: 0.75rem 1rem; border-left: 4px solid var(--done); }
+    code { overflow-wrap: anywhere; }
     .when { white-space: nowrap; }
     .older { justify-self: start; }
   `,
@@ -53,6 +54,7 @@ const PAGE = 50;
 export default class Log {
   protected readonly entries = signal<LogEntry[]>([]);
   protected readonly more = signal(false);
+  protected readonly loading = signal(false);
   protected readonly checking = signal(false);
   protected readonly result = signal<LogCheck | null>(null);
   protected readonly problem = signal('');
@@ -66,6 +68,9 @@ export default class Log {
   }
 
   protected async load() {
+    if (this.loading()) return;
+    this.loading.set(true);
+    this.problem.set('');
     try {
       const last = this.entries().at(-1)?.seq;
       const page = await firstValueFrom(this.http.get<LogEntry[]>('/api/log', { params: last ? { before: last } : {} }));
@@ -73,6 +78,8 @@ export default class Log {
       this.more.set(page.length === PAGE && page.at(-1)!.seq > 1);
     } catch (error) {
       this.problem.set(problemOf(error));
+    } finally {
+      this.loading.set(false);
     }
   }
 

@@ -2,7 +2,9 @@ import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundExce
 import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { AuditService } from '../audit/audit.service.js';
-import { atLeast, type Person } from '../auth/auth.service.js';
+import { requireAgent, requirePerson } from '../auth/access.js';
+import type { Person } from '../auth/auth.service.js';
+import { atLeast } from '../auth/roles.js';
 import { sha256 } from '../common/secrets.js';
 import { DB, type Db, type Tx } from '../db/database.module.js';
 import {
@@ -35,6 +37,7 @@ export class ProposalsService {
     await this.expireOld();
     return this.db.transaction(async (tx) => {
       const rules = await this.lockPolicy(tx);
+      await requireAgent(tx, agent);
 
       const [earlier] = await tx.select().from(proposals)
         .where(and(eq(proposals.agentTokenId, agent.id), eq(proposals.requestKey, request.requestKey)));
@@ -84,6 +87,7 @@ export class ProposalsService {
     await this.expireOld();
     return this.db.transaction(async (tx) => {
       const rules = await this.lockPolicy(tx);
+      const { role } = await requirePerson(tx, person.id, 'SUPPORT');
       const proposal = await this.lockPending(tx, id);
       if (seen !== fingerprint(proposal)) throw new ConflictException('This is not the proposal you were shown. Reload the page.');
 
@@ -98,7 +102,7 @@ export class ProposalsService {
       }, rules);
       const moved = proposal.kind === 'CANCELLATION' && proposal.amountCents !== order.totalCents - refundedCents;
       const needed = verdict.outcome === 'NEEDS_PERSON' ? verdict.requiredRole : 'SUPPORT';
-      if (!atLeast(person.role, needed)) throw new ForbiddenException(`This needs the role ${needed} or higher.`);
+      if (!atLeast(role, needed)) throw new ForbiddenException(`This needs the role ${needed} or higher.`);
 
       if (verdict.outcome === 'BLOCKED' || moved) {
         const note = verdict.outcome === 'BLOCKED' ? verdict.notes.join(' ') : 'The amount left on the order has changed.';
@@ -108,16 +112,16 @@ export class ProposalsService {
         await this.audit.record(tx, person.email, 'approval_failed', { note }, id);
         return failed;
       }
-      await this.audit.record(tx, person.email, 'proposal_approved', { fingerprint: seen, role: person.role }, id);
+      await this.audit.record(tx, person.email, 'proposal_approved', { fingerprint: seen, role }, id);
       return this.execute(tx, proposal, person.email, { decidedBy: person.id });
     });
   }
 
   async reject(person: Person, id: number, note: string): Promise<Proposal> {
-    if (!atLeast(person.role, 'SUPPORT')) throw new ForbiddenException('Your role does not allow this.');
     await this.expireOld();
     return this.db.transaction(async (tx) => {
       await this.lockPolicy(tx);
+      await requirePerson(tx, person.id, 'SUPPORT');
       await this.lockPending(tx, id);
       const [rejected] = await tx.update(proposals)
         .set({ status: 'REJECTED', decidedBy: person.id, decidedAt: new Date(), decisionNote: note })
@@ -127,7 +131,8 @@ export class ProposalsService {
     });
   }
 
-  async list(status?: Proposal['status'], limit = 100) {
+  /** Everything that waits, or the newest 100 of the rest. */
+  async list(status?: Proposal['status'], limit = status === 'PENDING' ? 1_000 : 100) {
     await this.expireOld();
     const rows = await this.details().where(status ? eq(proposals.status, status) : undefined)
       .orderBy(desc(proposals.id)).limit(limit);
@@ -171,9 +176,11 @@ export class ProposalsService {
   /** The only place where money moves. The refund's unique proposal id makes a second run impossible. */
   private async execute(tx: Tx, proposal: Proposal, actor: string, by: { automatic?: boolean; decidedBy?: number }) {
     const now = new Date();
-    await tx.insert(refunds).values({
-      orderId: proposal.orderId, proposalId: proposal.id, amountCents: proposal.amountCents, createdAt: now,
-    });
+    if (proposal.amountCents > 0) {
+      await tx.insert(refunds).values({
+        orderId: proposal.orderId, proposalId: proposal.id, amountCents: proposal.amountCents, createdAt: now,
+      });
+    }
     if (proposal.kind === 'CANCELLATION') {
       await tx.update(orders).set({ status: 'CANCELLED' }).where(eq(orders.id, proposal.orderId));
     }
@@ -203,6 +210,7 @@ export class ProposalsService {
     const [row] = await tx.select().from(proposals).where(eq(proposals.id, id)).for('update');
     if (!row) throw new NotFoundException(`There is no proposal ${id}.`);
     if (row.status !== 'PENDING') throw new ConflictException(`This proposal is already ${row.status.toLowerCase()}.`);
+    if (row.expiresAt <= new Date()) throw new ConflictException('This proposal has expired.');
     return row;
   }
 

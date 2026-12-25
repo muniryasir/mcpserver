@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentPerson, Needs } from '../auth/auth.guard.js';
 import type { Person } from '../auth/auth.service.js';
-import { Parse } from '../common/parse.js';
+import { Id, Parse } from '../common/parse.js';
 import { proposalStatus } from '../db/schema.js';
 import { ProposalsService } from './proposals.service.js';
 
@@ -20,18 +20,18 @@ export class ProposalsController {
   }
 
   @Get(':id')
-  get(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number) {
+  get(@CurrentPerson() person: Person, @Param('id', Id) id: number) {
     return this.proposals.get(person, id);
   }
 
   @Needs('SUPPORT') @Post(':id/approve') @HttpCode(200)
-  approve(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number,
+  approve(@CurrentPerson() person: Person, @Param('id', Id) id: number,
     @Body(new Parse(Approval)) body: z.infer<typeof Approval>) {
     return this.proposals.approve(person, id, body.fingerprint);
   }
 
   @Needs('SUPPORT') @Post(':id/reject') @HttpCode(200)
-  reject(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number,
+  reject(@CurrentPerson() person: Person, @Param('id', Id) id: number,
     @Body(new Parse(Rejection)) body: z.infer<typeof Rejection>) {
     return this.proposals.reject(person, id, body.note);
   }

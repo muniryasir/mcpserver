@@ -55,6 +55,7 @@ const VIEWS: { status: Status | 'ALL'; name: string }[] = [
             </li>
           }
         </ul>
+        @if (view() !== 'PENDING' && list.value().length === 100) { <p class="soft">These are the newest 100. Older ones are in the action log.</p> }
       }
     </div>
   `,

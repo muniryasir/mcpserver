@@ -6,8 +6,8 @@ export const atLeast = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLE
 export const signerName = (role: Role | null) =>
   role === 'ADMIN' ? 'an admin' : role === 'MANAGER' ? 'a manager' : 'the support team';
 
-export type Person = { id: number; email: string; name: string; role: Role };
-export type User = Person & { active: boolean };
+export type Person = { id: number; email: string; name: string; role: Role; mustChangePassword: boolean };
+export type User = Omit<Person, 'mustChangePassword'> & { active: boolean };
 
 export type Status = 'PENDING' | 'EXECUTED' | 'REJECTED' | 'BLOCKED' | 'EXPIRED' | 'FAILED';
 export type Proposal = {
@@ -19,7 +19,7 @@ export type Proposal = {
 export type LogEntry = {
   seq: number; at: string; actor: string; action: string; proposalId: number | null; detail: Record<string, unknown>;
 };
-export type LogCheck = { intact: boolean; entries: number; lastHash: string; brokenAt?: number };
+export type LogCheck = { intact: boolean; entries: number; lastHash: string; brokenAt?: number; missingFor?: number };
 export type ProposalDetail = Proposal & { history: LogEntry[]; needsSomebodyElse: boolean };
 
 export type OrderStatus = 'UNPAID' | 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
@@ -33,7 +33,7 @@ export type OrderDetail = Order & {
 export type Ticket = { id: number; subject: string; message: string; orderId: number | null; customer: string; createdAt: string };
 export type Policy = {
   autoApproveCents: number; autoDailyCents: number; supportLimitCents: number; managerLimitCents: number;
-  refundWindowDays: number; proposalHours: number; agentDailyBudgetCents: number; secondPerson: boolean;
+  refundWindowDays: number; proposalHours: number; agentDailyBudgetCents: number; secondPerson: boolean; version: number;
 };
 export type AgentToken = { id: number; name: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
 
@@ -53,10 +53,10 @@ export const orderStatusName: Record<OrderStatus, string> = {
   UNPAID: 'Not paid', PAID: 'Paid, not shipped', SHIPPED: 'Shipped', DELIVERED: 'Delivered', CANCELLED: 'Cancelled',
 };
 
-export function statusName(p: Pick<Proposal, 'status' | 'kind'>): string {
+export function statusName(p: Pick<Proposal, 'status' | 'kind' | 'amountCents'>): string {
   switch (p.status) {
     case 'PENDING': return 'Waiting';
-    case 'EXECUTED': return p.kind === 'REFUND' ? 'Refunded' : 'Cancelled and refunded';
+    case 'EXECUTED': return p.kind === 'REFUND' ? 'Refunded' : p.amountCents ? 'Cancelled and refunded' : 'Cancelled';
     case 'REJECTED': return 'Rejected';
     case 'BLOCKED': return 'Blocked by the rules';
     case 'EXPIRED': return 'Expired';
@@ -69,6 +69,7 @@ const ACTIONS: Record<string, string> = {
   proposal_approved: 'Approved', proposal_executed: 'Carried out', proposal_rejected: 'Rejected',
   proposal_expired: 'Expired without a decision', approval_failed: 'Approved, but the order had changed',
   policy_changed: 'Limits changed', user_added: 'User added', user_changed: 'User changed',
+  password_changed: 'Own password changed', password_reset: 'Password reset',
   agent_token_created: 'Agent token created', agent_token_revoked: 'Agent token revoked',
 };
 export const actionName = (action: string) => ACTIONS[action] ?? action.replaceAll('_', ' ');

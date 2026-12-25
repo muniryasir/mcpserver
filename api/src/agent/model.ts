@@ -46,7 +46,8 @@ export class ClaudeModel implements Model {
     const price = PRICES[name];
     if (!price) throw new Error(`AGENT_MODEL must be one of ${Object.keys(PRICES).join(', ')}: the cost limit needs a known price.`);
     this.price = price;
-    this.client = new Anthropic({ apiKey, baseURL, timeout: 60_000, maxRetries: 1 });
+    // No automatic retries: each would be a second paid call against one reservation.
+    this.client = new Anthropic({ apiKey, baseURL, timeout: 60_000, maxRetries: 0 });
   }
 
   async reply({ system, messages, tools }: ModelRequest): Promise<ModelReply> {

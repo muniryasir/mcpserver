@@ -32,7 +32,7 @@ const EXAMPLES = [
       <div class="columns">
         <section class="sheet talk" aria-label="Conversation">
           <div class="items" #items role="log">
-            @if (conversation.error()) {
+            @if (conversation.error() && !known()) {
               <p class="problem" role="alert">{{ problemOf(conversation.error()) }}</p>
             }
             @for (item of shown(); track $index) {
@@ -126,11 +126,16 @@ export default class Agent {
     return '/api/agent/conversations';
   });
   protected readonly titles = computed(() => (this.list.hasValue() ? this.list.value() : []));
-  protected readonly shown = computed(() => (this.conversation.hasValue() ? this.conversation.value().items : []));
+  /** The last answer from the server stays on the screen while a newer one is loading or failed. */
+  protected readonly known = linkedSignal<{ id?: string; value?: Conversation }, Conversation | undefined>({
+    source: () => ({ id: this.id(), value: this.conversation.hasValue() ? this.conversation.value() : undefined }),
+    computation: ({ id, value }, previous) => value ?? (previous?.source.id === id ? previous?.value : undefined),
+  });
+  protected readonly shown = computed(() => this.known()?.items ?? []);
   protected readonly text = signal('');
   protected readonly problem = linkedSignal({ source: this.id, computation: () => '' });
   private readonly sending = signal(false);
-  protected readonly busy = computed(() => this.sending() || (this.conversation.hasValue() && this.conversation.value().busy));
+  protected readonly busy = computed(() => this.sending() || !!this.known()?.busy);
   private readonly items = viewChild.required<ElementRef<HTMLElement>>('items');
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
@@ -139,8 +144,9 @@ export default class Agent {
   constructor() {
     // While the agent works, its steps appear one by one.
     effect((onCleanup) => {
-      if (!this.conversation.hasValue() || !this.conversation.value().busy) return;
-      const timer = setTimeout(() => this.conversation.reload(), 700);
+      const failed = !!this.conversation.error();
+      if (!this.known()?.busy || this.conversation.isLoading()) return;
+      const timer = setTimeout(() => this.conversation.reload(), failed ? 3000 : 700);
       onCleanup(() => clearTimeout(timer));
     });
     effect(() => {

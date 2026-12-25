@@ -1,7 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Session } from './session';
-import { roleName } from './types';
+import { problemOf, roleName } from './types';
 
 @Component({
   selector: 'app-shell',
@@ -22,11 +22,12 @@ import { roleName } from './types';
       </nav>
       @if (session.person(); as person) {
         <div class="who">
-          <span>{{ person.name }}<small>{{ roleName[person.role] }}</small></span>
+          <a routerLink="/password" title="Change your password">{{ person.name }}<small>{{ roleName[person.role] }}</small></a>
           <button type="button" (click)="leave()">Sign out</button>
         </div>
       }
     </header>
+    @if (problem()) { <p class="problem" role="alert">{{ problem() }}</p> }
     <main #main id="content" tabindex="-1"><router-outlet /></main>
   `,
   styles: `
@@ -39,6 +40,8 @@ import { roleName } from './types';
     header :focus-visible { outline-color: #fff; outline-offset: -3px; }
     .count { background: #ffd98a; color: #3d2a00; font-weight: 700; font-size: 0.85rem; border-radius: 1rem; padding: 0.05rem 0.5rem; margin-left: 0.2rem; }
     .who { display: flex; align-items: center; gap: 1rem; line-height: 1.25; }
+    .who a { color: #fff; text-decoration: none; }
+    .who a:hover { text-decoration: underline; }
     .who small { display: block; color: #bfc4e2; font-size: 0.85rem; }
     .who button { background: transparent; color: #fff; border-color: #7f83b8; }
     .who button:hover { background: #34346e; }
@@ -56,10 +59,16 @@ import { roleName } from './types';
 export default class Shell {
   protected readonly session = inject(Session);
   protected readonly roleName = roleName;
+  protected readonly problem = signal('');
   private readonly router = inject(Router);
 
   protected async leave() {
-    await this.session.signOut();
-    await this.router.navigateByUrl('/sign-in');
+    this.problem.set('');
+    try {
+      await this.session.signOut();
+      await this.router.navigateByUrl('/sign-in');
+    } catch (error) {
+      this.problem.set(`You are still signed in. ${problemOf(error)}`);
+    }
   }
 }

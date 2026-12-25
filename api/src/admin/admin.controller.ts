@@ -1,24 +1,27 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentPerson, Needs } from '../auth/auth.guard.js';
+import { Password } from '../auth/auth.controller.js';
 import type { Person } from '../auth/auth.service.js';
-import { Parse } from '../common/parse.js';
+import { Id, Parse } from '../common/parse.js';
 import { role } from '../db/schema.js';
 import { AgentTokensService } from '../mcp/agent-tokens.service.js';
 import { AdminService } from './admin.service.js';
 
 const cents = z.number().int().min(0).max(100_000_000);
 const PolicyChange = z.object({
+  version: z.number().int(),
   autoApproveCents: cents, autoDailyCents: cents, supportLimitCents: cents, managerLimitCents: cents,
   refundWindowDays: z.number().int().min(1).max(3650), proposalHours: z.number().int().min(1).max(720),
   secondPerson: z.boolean(),
   agentDailyBudgetCents: z.number().int().min(0).max(100_000),
 }).refine((p) => p.autoApproveCents <= p.supportLimitCents && p.supportLimitCents <= p.managerLimitCents,
   'The limits must rise from "without approval" to support to manager.');
+const NewPassword = z.object({ password: Password });
 const NewUser = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()), name: z.string().trim().min(1).max(100),
-  role: z.enum(role.enumValues), password: z.string().min(12, 'Use at least 12 characters.').max(200),
+  role: z.enum(role.enumValues), password: Password,
 });
 const UserChange = z.object({ role: z.enum(role.enumValues).optional(), active: z.boolean().optional() });
 const NewToken = z.object({ name: z.string().trim().min(1).max(60) });
@@ -58,9 +61,14 @@ export class AdminController {
   }
 
   @Needs('ADMIN') @Patch('users/:id')
-  changeUser(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number,
+  changeUser(@CurrentPerson() person: Person, @Param('id', Id) id: number,
     @Body(new Parse(UserChange)) body: z.infer<typeof UserChange>) {
     return this.admin.changeUser(person, id, body);
+  }
+
+  @Needs('ADMIN') @Post('users/:id/password') @HttpCode(204)
+  resetPassword(@CurrentPerson() person: Person, @Param('id', Id) id: number, @Body(new Parse(NewPassword)) body: z.infer<typeof NewPassword>) {
+    return this.admin.resetPassword(person, id, body.password);
   }
 
   @Needs('ADMIN') @Get('agent-tokens')
@@ -74,7 +82,7 @@ export class AdminController {
   }
 
   @Needs('ADMIN') @Delete('agent-tokens/:id') @HttpCode(204)
-  revokeToken(@CurrentPerson() person: Person, @Param('id', ParseIntPipe) id: number) {
+  revokeToken(@CurrentPerson() person: Person, @Param('id', Id) id: number) {
     return this.tokens.revoke(person, id);
   }
 }

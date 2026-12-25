@@ -1,5 +1,5 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 export class Parse<T extends z.ZodType> implements PipeTransform<unknown, z.output<T>> {
   constructor(private readonly schema: T) {}
@@ -11,3 +11,6 @@ export class Parse<T extends z.ZodType> implements PipeTransform<unknown, z.outp
       result.error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ` : '') + i.message));
   }
 }
+
+/** Whole numbers that fit the database's id columns. */
+export const Id = new Parse(z.coerce.number('Not a valid number').int().positive().max(2_147_483_647));

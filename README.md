@@ -25,7 +25,7 @@ An MCP server that lets an AI agent work on a shop's orders without giving it th
 
 ## Run it
 
-Needs Node 22 or newer and PostgreSQL 16.
+Needs Node 22.22.3 or newer (or 24.15 or newer) and PostgreSQL 16.
 
 ```bash
 sudo -u postgres psql -c "create role countersign login password 'countersign'" -c "create database countersign owner countersign"

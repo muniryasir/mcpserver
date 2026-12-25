@@ -1,6 +1,6 @@
-import { Controller, Get, Inject, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Parse } from '../common/parse.js';
+import { Id, Parse } from '../common/parse.js';
 import { orderStatus } from '../db/schema.js';
 import { ShopService } from './shop.service.js';
 
@@ -16,7 +16,7 @@ export class ShopController {
   }
 
   @Get('orders/:id')
-  order(@Param('id', ParseIntPipe) id: number) {
+  order(@Param('id', Id) id: number) {
     return this.shop.getOrder(id);
   }
 
@@ -26,7 +26,7 @@ export class ShopController {
   }
 
   @Get('tickets/:id')
-  ticket(@Param('id', ParseIntPipe) id: number) {
+  ticket(@Param('id', Id) id: number) {
     return this.shop.getTicket(id);
   }
 

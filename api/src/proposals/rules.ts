@@ -32,7 +32,9 @@ export function judge(facts: Facts, policy: Policy): Verdict {
   if (kind === 'CANCELLATION' && (order.status === 'SHIPPED' || order.status === 'DELIVERED')) {
     blocked.push('The order has already been shipped, so it cannot be cancelled.');
   }
-  if (!Number.isInteger(amountCents) || amountCents <= 0) blocked.push('There is nothing to refund.');
+  // An order that was refunded in full can still be cancelled, so that it is not shipped.
+  const least = kind === 'CANCELLATION' ? 0 : 1;
+  if (!Number.isInteger(amountCents) || amountCents < least) blocked.push('There is nothing to refund.');
   if (amountCents > left) blocked.push(`Only ${dollars(left)} of this order is left to refund.`);
   if (now.getTime() - order.placedAt.getTime() > policy.refundWindowDays * DAY) {
     blocked.push(`The order is older than the ${policy.refundWindowDays}-day refund window.`);
