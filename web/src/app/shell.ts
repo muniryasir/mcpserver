@@ -14,8 +14,10 @@ import { roleName } from './types';
         <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
           Inbox @if (session.waitingCount(); as count) { <span class="count">{{ count }}<span class="hidden"> waiting</span></span> }
         </a>
+        @if (session.can('SUPPORT')) { <a routerLink="/agent" routerLinkActive="on" ariaCurrentWhenActive="page">Agent</a> }
         <a routerLink="/orders" routerLinkActive="on" ariaCurrentWhenActive="page">Orders</a>
         <a routerLink="/log" routerLinkActive="on" ariaCurrentWhenActive="page">Action log</a>
+        <a routerLink="/costs" routerLinkActive="on" ariaCurrentWhenActive="page">Costs</a>
         @if (session.can('ADMIN')) { <a routerLink="/settings" routerLinkActive="on" ariaCurrentWhenActive="page">Settings</a> }
       </nav>
       @if (session.person(); as person) {

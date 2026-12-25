@@ -43,7 +43,7 @@ import {
           <div class="signatures">
             <div>
               <p class="line">{{ p.agent }}</p>
-              <p class="soft">Proposed by the agent, {{ p.createdAt | date: 'd MMM y, HH:mm' }}</p>
+              <p class="soft">Proposed by the agent{{ p.requestedBy ? ', asked by ' + p.requestedBy : '' }}, {{ p.createdAt | date: 'd MMM y, HH:mm' }}</p>
             </div>
             <div>
               <p class="line" [class.open]="p.status === 'PENDING'">

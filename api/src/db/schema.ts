@@ -1,3 +1,4 @@
+import type { MessageParam } from '@anthropic-ai/sdk/resources/messages';
 import { sql } from 'drizzle-orm';
 import {
   bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex,
@@ -36,6 +37,8 @@ export const agentTokens = pgTable('agent_tokens', {
   createdAt: at('created_at').notNull().defaultNow(),
   lastUsedAt: at('last_used_at'),
   revokedAt: at('revoked_at'),
+  /** The agent inside this app. It has no token, so nobody can sign in as it. */
+  builtIn: boolean('built_in').notNull().default(false),
 });
 
 export const customers = pgTable('customers', {
@@ -79,6 +82,7 @@ export const policy = pgTable('policy', {
   managerLimitCents: integer('manager_limit_cents').notNull().default(200_000),
   refundWindowDays: integer('refund_window_days').notNull().default(30),
   proposalHours: integer('proposal_hours').notNull().default(48),
+  agentDailyBudgetCents: integer('agent_daily_budget_cents').notNull().default(100),
 }, (t) => [
   check('policy_single_row', sql`${t.id} = 1`),
   check('policy_order', sql`0 <= ${t.autoApproveCents} and ${t.autoApproveCents} <= ${t.supportLimitCents} and ${t.supportLimitCents} <= ${t.managerLimitCents}`),
@@ -93,6 +97,8 @@ export const proposals = pgTable('proposals', {
   amountCents: integer('amount_cents').notNull(),
   reason: text('reason').notNull(),
   agentTokenId: integer('agent_token_id').notNull().references(() => agentTokens.id),
+  /** Who told the built-in agent to do this. Empty for outside agents. */
+  requestedBy: integer('requested_by').references(() => users.id),
   requestKey: text('request_key').notNull(),
   requiredRole: role('required_role'),
   /** What the rules said, in plain words, at the time of the proposal. */
@@ -127,6 +133,39 @@ export const auditLog = pgTable('audit_log', {
   prevHash: text('prev_hash').notNull(),
   hash: text('hash').notNull(),
 }, (t) => [index().on(t.proposalId)]);
+
+export const conversations = pgTable('conversations', {
+  id: id(),
+  userId: integer('user_id').notNull().references(() => users.id),
+  title: text('title').notNull(),
+  createdAt: at('created_at').notNull().defaultNow(),
+  /** Set while the agent works. In the past, it means a run that never finished. */
+  busyUntil: at('busy_until'),
+}, (t) => [index().on(t.userId)]);
+
+export const messages = pgTable('messages', {
+  id: id(),
+  conversationId: integer('conversation_id').notNull().references(() => conversations.id),
+  /** `tool` holds tool results. `notice` is for the person and is never sent to the model. */
+  role: text('role').$type<'user' | 'assistant' | 'tool' | 'notice'>().notNull(),
+  content: jsonb('content').$type<MessageParam['content'] & unknown[]>().notNull(),
+  createdAt: at('created_at').notNull().defaultNow(),
+}, (t) => [index().on(t.conversationId)]);
+
+/** One row per call to the model. Costs are in millionths of a US dollar. */
+export const modelCalls = pgTable('model_calls', {
+  id: id(),
+  conversationId: integer('conversation_id').notNull().references(() => conversations.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  model: text('model').notNull(),
+  /** Demo mode: nothing was paid. */
+  simulated: boolean('simulated').notNull(),
+  settled: boolean('settled').notNull().default(false),
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0),
+  costMicros: bigint('cost_micros', { mode: 'number' }).notNull(),
+  createdAt: at('created_at').notNull(),
+}, (t) => [index().on(t.createdAt)]);
 
 export type Role = (typeof role.enumValues)[number];
 export type User = typeof users.$inferSelect;

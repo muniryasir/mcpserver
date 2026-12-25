@@ -15,6 +15,13 @@
       "when": 1798203280516,
       "tag": "0001_append_only_log",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798204520194,
+      "tag": "0002_agent",
+      "breakpoints": true
     }
   ]
 }

@@ -151,6 +151,40 @@ test('the log tells what happened and can be checked', async ({ page }) => {
   await picture(page, 'log');
 });
 
+test('the agent handles a ticket in demo mode, and its proposal can be signed', async ({ page }) => {
+  await signIn(page, 'marco');
+  await page.getByRole('link', { name: 'Agent' }).click();
+  await expect(page.getByText('Demo mode.')).toBeVisible();
+  await picture(page, 'agent-start');
+  await page.getByRole('button', { name: 'Please handle the ticket for order 1045' }).click();
+  await expect(page.getByText('it waits for a person')).toBeVisible();
+  await expect(page.getByText('Proposed to cancel order 1045')).toBeVisible();
+  await page.getByLabel('Message to the agent').fill('Please handle the ticket for order 1046');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/rules blocked \$39/)).toBeVisible();
+  await picture(page, 'agent-talk');
+  await page.getByRole('link', { name: /Open proposal/ }).first().click();
+  await expect(page.getByText('asked by Marco Reyes')).toBeVisible();
+  await page.getByRole('button', { name: 'Approve and refund $219.00' }).click();
+  await expect(page.getByText('Approved by Marco Reyes')).toBeVisible();
+  await page.getByRole('link', { name: 'Agent' }).click();
+  await page.getByRole('link', { name: 'Please handle the ticket for order 1045' }).click();
+  await expect(page.getByText('Proposed to cancel order 1045')).toBeVisible();
+});
+
+test('the costs page shows today, and a viewer has no agent', async ({ page }) => {
+  await signIn(page, 'theo');
+  await expect(page.getByRole('link', { name: 'Agent' })).toHaveCount(0);
+  await page.goto('/agent');
+  await expect(page).toHaveURL(/3199\/$/);
+  await page.getByRole('link', { name: 'Costs' }).click();
+  await expect(page.getByText('These costs are simulated.')).toBeVisible();
+  const today = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date());
+  await expect(page.getByRole('cell', { name: today, exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Marco Reyes' })).toBeVisible();
+  await picture(page, 'costs');
+});
+
 test('an admin changes limits, people and tokens', async ({ page }) => {
   await signIn(page, 'ada');
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -163,6 +197,14 @@ test('an admin changes limits, people and tokens', async ({ page }) => {
   await page.getByRole('button', { name: 'Save the limits' }).click();
   await expect(page.getByText('The limits are saved.')).toBeVisible();
   expect((await call('get_policy', {}))['withoutApprovalPerOrder']).toBe('$19.99');
+
+  await page.getByLabel('Budget of the built-in agent').fill('0');
+  await page.getByRole('button', { name: 'Save the limits' }).click();
+  await expect(page.getByText('The limits are saved.')).toBeVisible();
+  await page.goto('/agent');
+  await page.getByRole('button', { name: 'Please handle the ticket for order 1041' }).click();
+  await expect(page.getByText('An admin has turned the agent off')).toBeVisible();
+  await page.goto('/settings');
 
   await page.getByLabel('Role of Theo Park').selectOption('SUPPORT');
   await expect(page.getByText('Theo Park is now support.')).toBeVisible();
@@ -192,7 +234,7 @@ test('everything fits on a phone', async ({ page }) => {
   await refund(1042 + 1, 89_000, 'The table has a deep scratch across the whole top.');
   await signIn(page, 'ada');
   await expect(page.getByText('Refund for Grace Whitfield')).toBeVisible();
-  for (const path of ['/', '/?status=ALL', '/proposals/1', '/orders', '/orders/1042', '/log', '/settings']) {
+  for (const path of ['/', '/?status=ALL', '/proposals/1', '/orders', '/orders/1042', '/agent', '/agent/1', '/costs', '/log', '/settings']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);
@@ -203,4 +245,8 @@ test('everything fits on a phone', async ({ page }) => {
   await page.getByText('Refund for Grace Whitfield').click();
   await expect(page.getByRole('button', { name: /Approve/ })).toBeVisible();
   await picture(page, 'phone-proposal');
+  await page.goto('/agent');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What should the agent look at?' })).toBeInViewport();
+  await picture(page, 'phone-agent');
 });

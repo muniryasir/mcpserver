@@ -47,7 +47,7 @@ export const signedIn: CanActivateFn = async (_, state) => {
   return (await session.restore()) ? true : router.createUrlTree(['/sign-in'], { queryParams: { next: state.url } });
 };
 
-export const adminOnly: CanActivateFn = () => inject(Session).can('ADMIN') || inject(Router).createUrlTree(['/']);
+export const needs = (role: Role): CanActivateFn => () => inject(Session).can(role) || inject(Router).createUrlTree(['/']);
 
 /** A session that has ended leads back to the sign-in page, wherever it is noticed. */
 export const sessionEnded: HttpInterceptorFn = (request, next) => {

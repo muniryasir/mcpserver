@@ -13,7 +13,7 @@ export type Status = 'PENDING' | 'EXECUTED' | 'REJECTED' | 'BLOCKED' | 'EXPIRED'
 export type Proposal = {
   id: number; kind: 'REFUND' | 'CANCELLATION'; status: Status; orderId: number; ticketId: number | null;
   amountCents: number; reason: string; requiredRole: Role | null; notes: string[]; createdAt: string; expiresAt: string;
-  automatic: boolean; decidedAt: string | null; decisionNote: string | null; agent: string; decidedBy: string | null;
+  automatic: boolean; decidedAt: string | null; decisionNote: string | null; agent: string; requestedBy: string | null; decidedBy: string | null;
   customer: string; fingerprint: string;
 };
 export type LogEntry = {
@@ -33,9 +33,21 @@ export type OrderDetail = Order & {
 export type Ticket = { id: number; subject: string; message: string; orderId: number | null; customer: string; createdAt: string };
 export type Policy = {
   autoApproveCents: number; autoDailyCents: number; supportLimitCents: number; managerLimitCents: number;
-  refundWindowDays: number; proposalHours: number;
+  refundWindowDays: number; proposalHours: number; agentDailyBudgetCents: number;
 };
 export type AgentToken = { id: number; name: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+
+export type ConversationItem =
+  | { type: 'person' | 'agent' | 'notice'; text: string }
+  | { type: 'step'; tool: string; about: string; problem: string | null; proposalId: number | null };
+export type Conversation = { id: number; title: string; busy: boolean; items: ConversationItem[] };
+export type ConversationTitle = { id: number; title: string; createdAt: string };
+
+type Usage = { calls: number; inputTokens: number; outputTokens: number; costMicros: number };
+export type Costs = {
+  demo: boolean; model: string; price: { input: number; output: number }; budgetMicros: number; todayMicros: number;
+  resetsAt: string; days: (Usage & { day: string })[]; people: (Usage & { name: string })[];
+};
 
 export const orderStatusName: Record<OrderStatus, string> = {
   UNPAID: 'Not paid', PAID: 'Paid, not shipped', SHIPPED: 'Shipped', DELIVERED: 'Delivered', CANCELLED: 'Cancelled',

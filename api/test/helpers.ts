@@ -6,6 +6,8 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
+import { DemoModel } from '../src/agent/demo-model.js';
+import { MODEL, type Model } from '../src/agent/model.js';
 import { AppModule } from '../src/app.module.js';
 import { DB, type Db } from '../src/db/database.module.js';
 import { addDemoData } from '../src/db/demo-data.js';
@@ -16,8 +18,8 @@ export class TestShop {
   private readonly clients: Client[] = [];
   private constructor(readonly app: INestApplication, readonly db: Db, readonly url: string) {}
 
-  static async open() {
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  static async open(model: Model = new DemoModel()) {
+    const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MODEL).useValue(model).compile();
     const app = module.createNestApplication({ logger: false });
     app.use(cookieParser());
     app.enableShutdownHooks();

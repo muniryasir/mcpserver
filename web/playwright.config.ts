@@ -9,6 +9,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
+    timezoneId: 'Asia/Karachi', // Away from UTC, so that mixed-up time zones show.
     baseURL: `http://127.0.0.1:${port}`,
     launchOptions: { executablePath: process.env['CHROME'] },
   },
@@ -17,6 +18,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${port}/sign-in`,
     env: {
       PORT: String(port),
+      ANTHROPIC_API_KEY: '', // Always demo mode: the tests never cost anything.
       DATABASE_URL: process.env['TEST_DATABASE_URL'] ?? 'postgres://countersign:countersign@localhost:5432/countersign_test',
     },
   },

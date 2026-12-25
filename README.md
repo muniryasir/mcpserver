@@ -2,7 +2,7 @@
 
 An MCP server that lets an AI agent work on a shop's orders without giving it the last word. The agent looks things up and **proposes** refunds and cancellations. Fixed rules check every proposal, and a person with the right role approves what the rules do not settle.
 
-> Work in progress. The back end, the MCP server and the screens are done. A built-in agent with a cost limit comes next. The shop, its people and its orders are invented, and refunds are only entries in the database: no payment provider is connected.
+> Work in progress. All parts work and are tested, and a review is still to come. The built-in agent has only been tested in demo mode and against a stand-in for the Claude API, not yet with a real key. The shop, its people and its orders are invented, and refunds are only entries in the database: no payment provider is connected.
 
 ## How it stays safe
 
@@ -50,8 +50,19 @@ Clients connect to `http://127.0.0.1:3100/mcp` with the header `Authorization: B
 
 - **Inbox:** what waits for a decision, updated every 10 seconds
 - **Proposal:** a voucher with the agent's reason, the rules, the customer's message, the order and a line to sign on
+- **Agent:** a chat with the built-in agent, showing every tool it uses
+- **Costs:** what the agent used, by day and by person, against a daily budget
 - **Orders** and **Action log**, with a check that the log's chain is unbroken
 - **Settings** for admins: limits, people and agent tokens
+
+## The built-in agent
+
+It reaches the shop only through the MCP server, like any outside client, and has no special rights. Proposals show who asked for them.
+
+- **Demo mode** is on when there is no API key. The agent's words are scripted, while the tools, rules and approvals are real. For order 1044 the script falls for the customer's trick on purpose, to show that the server does not.
+- **With your own key:** set `ANTHROPIC_API_KEY` in `api/.env` and restart. `AGENT_MODEL` can be `claude-haiku-5-5` (default, cheapest) or `claude-sonnet-5-6`. Calls are paid from your Anthropic account. What the agent reads, including customer names and messages, is sent to Anthropic.
+- **Daily budget:** $1 at first, changed in Settings. Before each call the server sets aside a careful estimate of the most it can cost, and it refuses the call if that would pass the budget. Costs are calculated from the tokens Claude reports and the prices in `api/src/agent/model.ts`, so check those against the [current prices](https://platform.claude.com/docs/en/about-claude/pricing), and set a spending limit in your Anthropic account as well.
+- **To use another provider,** write a class with the four members of `Model` in the same file.
 
 ## Tests
 
@@ -60,7 +71,7 @@ sudo -u postgres psql -c "create database countersign_test owner countersign"
 cd api && npm test
 ```
 
-They run against a real PostgreSQL database and a real MCP client, in the current protocol and the older one, and include approvals and proposals that arrive at the same moment. The test database is emptied each time.
+They never call a paid API. They run against a real PostgreSQL database and a real MCP client, in the current protocol and the older one, and include approvals and proposals that arrive at the same moment. The test database is emptied each time.
 
 The browser tests start the real server on the same test database. Build `api` and `web` first:
 
@@ -72,4 +83,4 @@ npm test
 
 ## Built with
 
-TypeScript, NestJS 12, Angular 22, the official MCP TypeScript SDK v2, PostgreSQL 16, Drizzle, Vitest, Playwright.
+TypeScript, NestJS 12, Angular 22, the official MCP TypeScript SDK v2, PostgreSQL 16, Drizzle, the Claude API, Vitest, Playwright.

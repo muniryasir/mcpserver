@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { AuditService } from '../audit/audit.service.js';
 import { atLeast, type Person } from '../auth/auth.service.js';
 import { sha256 } from '../common/secrets.js';
@@ -9,7 +10,9 @@ import {
 } from '../db/schema.js';
 import { judge } from './rules.js';
 
-export type Agent = { id: number; name: string };
+const requester = alias(users, 'requester');
+
+export type Agent = { id: number; name: string; requestedBy?: Person };
 export type ProposalRequest = {
   kind: Proposal['kind'];
   orderId: number;
@@ -62,7 +65,7 @@ export class ProposalsService {
 
       const [proposal] = await tx.insert(proposals).values({
         kind: request.kind, orderId: order.id, ticketId: request.ticketId ?? null, amountCents, reason: request.reason,
-        agentTokenId: agent.id, requestKey: request.requestKey, notes: verdict.notes, createdAt: now,
+        agentTokenId: agent.id, requestedBy: agent.requestedBy?.id ?? null, requestKey: request.requestKey, notes: verdict.notes, createdAt: now,
         expiresAt: new Date(now.getTime() + rules.proposalHours * 3_600_000),
         status: verdict.outcome === 'BLOCKED' ? 'BLOCKED' : 'PENDING',
         requiredRole: verdict.outcome === 'NEEDS_PERSON' ? verdict.requiredRole : null,
@@ -70,6 +73,7 @@ export class ProposalsService {
       const actor = `agent:${agent.name}`;
       await this.audit.record(tx, actor, verdict.outcome === 'BLOCKED' ? 'proposal_blocked' : 'proposal_created', {
         kind: proposal.kind, orderId: order.id, amountCents, reason: proposal.reason, notes: verdict.notes,
+        requestedBy: agent.requestedBy?.email,
       }, proposal.id);
 
       return verdict.outcome === 'AUTOMATIC' ? this.execute(tx, proposal, 'policy', { automatic: true }) : proposal;
@@ -150,11 +154,13 @@ export class ProposalsService {
       requiredRole: proposals.requiredRole, notes: proposals.notes, createdAt: proposals.createdAt,
       expiresAt: proposals.expiresAt, automatic: proposals.automatic, decidedAt: proposals.decidedAt,
       decisionNote: proposals.decisionNote, agent: agentTokens.name, decidedBy: users.name, customer: customers.name,
+      requestedBy: requester.name,
     }).from(proposals)
       .innerJoin(agentTokens, eq(agentTokens.id, proposals.agentTokenId))
       .innerJoin(orders, eq(orders.id, proposals.orderId))
       .innerJoin(customers, eq(customers.id, orders.customerId))
       .leftJoin(users, eq(users.id, proposals.decidedBy))
+      .leftJoin(requester, eq(requester.id, proposals.requestedBy))
       .$dynamic();
   }
 

@@ -19,5 +19,8 @@ export const config = {
   /** Browser origins that may call the API or the MCP endpoint. */
   allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'http://localhost:4200').split(',').map((o) => o.trim()),
   secureCookies: process.env.SECURE_COOKIES === 'true',
+  /** Without a key, the built-in agent runs in demo mode. */
+  anthropicKey: process.env.ANTHROPIC_API_KEY?.trim() || null,
+  agentModel: process.env.AGENT_MODEL?.trim() || 'claude-haiku-5-5',
   sessionHours: int('SESSION_HOURS', 12),
 };

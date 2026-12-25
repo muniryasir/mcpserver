@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AdminController } from './admin/admin.controller.js';
 import { AdminService } from './admin/admin.service.js';
+import { AgentController } from './agent/agent.controller.js';
+import { AgentService } from './agent/agent.service.js';
+import { CostsService } from './agent/costs.service.js';
+import { chooseModel, MODEL } from './agent/model.js';
 import { AuditService } from './audit/audit.service.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
@@ -17,9 +21,10 @@ import { ShopService } from './shop/shop.service.js';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [AuthController, ShopController, ProposalsController, AdminController, McpController],
+  controllers: [AuthController, ShopController, ProposalsController, AdminController, McpController, AgentController],
   providers: [
     AuditService, AuthService, ShopService, ProposalsService, AgentTokensService, McpServerFactory, AdminService,
+    AgentService, CostsService, { provide: MODEL, useFactory: chooseModel },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })

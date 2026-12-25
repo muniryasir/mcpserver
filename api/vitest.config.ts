@@ -8,6 +8,7 @@ export default defineConfig({
     testTimeout: 20_000,
     hookTimeout: 20_000,
     env: {
+      ANTHROPIC_API_KEY: '', // Never a paid call, whatever .env says.
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://countersign:countersign@localhost:5432/countersign_test',
     },
   },

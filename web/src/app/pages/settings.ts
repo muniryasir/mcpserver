@@ -15,6 +15,7 @@ const FIELDS: PolicyField[] = [
   { key: 'managerLimitCents', name: 'Managers approve up to', hint: 'US dollars per order. Admins approve more', money: true },
   { key: 'refundWindowDays', name: 'Refund window', hint: 'Days after the order', money: false },
   { key: 'proposalHours', name: 'Proposals expire after', hint: 'Hours without a decision', money: false },
+  { key: 'agentDailyBudgetCents', name: 'Budget of the built-in agent, per day', hint: 'US dollars for the AI model. 0 turns the agent off', money: true },
 ];
 
 @Component({

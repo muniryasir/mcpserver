@@ -25,13 +25,13 @@ export class AgentTokensService {
     return this.db.select({
       id: agentTokens.id, name: agentTokens.name, createdAt: agentTokens.createdAt, lastUsedAt: agentTokens.lastUsedAt,
       revokedAt: agentTokens.revokedAt,
-    }).from(agentTokens).orderBy(desc(agentTokens.id));
+    }).from(agentTokens).where(eq(agentTokens.builtIn, false)).orderBy(desc(agentTokens.id));
   }
 
   async revoke(person: Person, id: number) {
     await this.db.transaction(async (tx) => {
       const [row] = await tx.update(agentTokens).set({ revokedAt: new Date() })
-        .where(and(eq(agentTokens.id, id), isNull(agentTokens.revokedAt))).returning();
+        .where(and(eq(agentTokens.id, id), eq(agentTokens.builtIn, false), isNull(agentTokens.revokedAt))).returning();
       if (!row) throw new NotFoundException('There is no such active token.');
       await this.audit.record(tx, person.email, 'agent_token_revoked', { tokenId: id, name: row.name });
     });
@@ -39,7 +39,7 @@ export class AgentTokensService {
 
   async resolve(token: string): Promise<Agent | null> {
     const [row] = await this.db.update(agentTokens).set({ lastUsedAt: new Date() })
-      .where(and(eq(agentTokens.tokenHash, sha256(token)), isNull(agentTokens.revokedAt)))
+      .where(and(eq(agentTokens.tokenHash, sha256(token)), eq(agentTokens.builtIn, false), isNull(agentTokens.revokedAt)))
       .returning({ id: agentTokens.id, name: agentTokens.name });
     return row ?? null;
   }
