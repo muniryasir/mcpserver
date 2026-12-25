@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.angular/
+coverage/
+.env
+*.log
+*.tsbuildinfo
+.agents/
+.claude/
